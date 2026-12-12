@@ -4,26 +4,31 @@ import '../../../data/models/customer.dart';
 import '../../../data/models/order.dart';
 import '../../../data/repositories/customer_repository.dart';
 import '../../../data/repositories/order_repository.dart';
+import '../../../services/inventory_service.dart';
 import 'billing_event.dart';
 import 'billing_state.dart';
 
 class BillingBloc extends Bloc<BillingEvent, BillingState> {
   final OrderRepository _orderRepository;
   final CustomerRepository _customerRepository;
+  final InventoryService _inventoryService;
 
-  BillingBloc(this._orderRepository, this._customerRepository)
-      : super(const BillingInitial()) {
+  BillingBloc(
+    this._orderRepository,
+    this._customerRepository,
+    this._inventoryService,
+  ) : super(const BillingInitial()) {
     on<SaveBill>(_onSaveBill);
     on<ClearBill>(_onClearBill);
   }
 
-  Future<void> _onSaveBill(
-      SaveBill event, Emitter<BillingState> emit) async {
+  Future<void> _onSaveBill(SaveBill event, Emitter<BillingState> emit) async {
     emit(const BillingSaving());
 
     try {
-      final customers =
-          _customerRepository.search(event.customerPhone.trim());
+      _inventoryService.validateSale(event.items);
+
+      final customers = _customerRepository.search(event.customerPhone.trim());
       final existingCustomer = customers
           .where((c) => c.phone.trim() == event.customerPhone.trim())
           .firstOrNull;
@@ -53,9 +58,17 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
 
       await _orderRepository.insert(order);
 
+      try {
+        await _inventoryService.applySale(order);
+      } catch (_) {
+        await _orderRepository.delete(order.id);
+        rethrow;
+      }
+
       emit(BillingSaved(order));
     } catch (e) {
-      emit(BillingError(e.toString()));
+      final message = e is InventoryException ? e.message : e.toString();
+      emit(BillingError(message));
     }
   }
 

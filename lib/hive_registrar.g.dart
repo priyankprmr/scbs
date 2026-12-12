@@ -8,6 +8,7 @@ import 'package:scbs/data/models/order.dart';
 import 'package:scbs/data/models/order_item.dart';
 import 'package:scbs/data/models/product.dart';
 import 'package:scbs/data/models/settings.dart';
+import 'package:scbs/data/models/stock_movement.dart';
 
 extension HiveRegistrar on HiveInterface {
   void registerAdapters() {
@@ -16,6 +17,7 @@ extension HiveRegistrar on HiveInterface {
     registerAdapter(OrderItemAdapter());
     registerAdapter(ProductAdapter());
     registerAdapter(SettingsAdapter());
+    registerAdapter(StockMovementAdapter());
   }
 }
 
@@ -26,5 +28,6 @@ extension IsolatedHiveRegistrar on IsolatedHiveInterface {
     registerAdapter(OrderItemAdapter());
     registerAdapter(ProductAdapter());
     registerAdapter(SettingsAdapter());
+    registerAdapter(StockMovementAdapter());
   }
 }

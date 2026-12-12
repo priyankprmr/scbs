@@ -9,6 +9,15 @@ class ProductRepository {
 
   List<Product> getAll() => _box.values.toList();
 
+  List<Product> getByType(String itemType) =>
+      _box.values.where((p) => p.itemType == itemType).toList();
+
+  List<Product> getLowStock() => _box.values
+      .where(
+        (p) => p.lowStockThreshold > 0 && p.stockQty <= p.lowStockThreshold,
+      )
+      .toList();
+
   Product? getById(String id) => _box.get(id);
 
   Future<void> insert(Product product) => _box.put(product.id, product);
@@ -22,7 +31,9 @@ class ProductRepository {
     final lower = query.toLowerCase();
     return _box.values.where((p) {
       return p.name.toLowerCase().contains(lower) ||
-          p.category.toLowerCase().contains(lower);
+          p.category.toLowerCase().contains(lower) ||
+          p.model.toLowerCase().contains(lower) ||
+          p.itemType.toLowerCase().contains(lower);
     }).toList();
   }
 }

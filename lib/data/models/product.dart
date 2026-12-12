@@ -24,6 +24,21 @@ class Product extends Equatable {
   @HiveField(5)
   final DateTime createdAt;
 
+  @HiveField(6)
+  final String itemType;
+
+  @HiveField(7)
+  final String model;
+
+  @HiveField(8)
+  final int stockQty;
+
+  @HiveField(9)
+  final int lowStockThreshold;
+
+  @HiveField(10)
+  final double purchasePrice;
+
   const Product({
     required this.id,
     required this.name,
@@ -31,6 +46,11 @@ class Product extends Equatable {
     required this.category,
     this.description = '',
     required this.createdAt,
+    this.itemType = 'cooler',
+    this.model = '',
+    this.stockQty = 0,
+    this.lowStockThreshold = 0,
+    this.purchasePrice = 0,
   });
 
   factory Product.create({
@@ -38,6 +58,11 @@ class Product extends Equatable {
     required double price,
     required String category,
     String description = '',
+    String itemType = 'cooler',
+    String model = '',
+    int stockQty = 0,
+    int lowStockThreshold = 0,
+    double purchasePrice = 0,
   }) {
     return Product(
       id: const Uuid().v4(),
@@ -46,6 +71,11 @@ class Product extends Equatable {
       category: category,
       description: description,
       createdAt: DateTime.now(),
+      itemType: itemType,
+      model: model,
+      stockQty: stockQty,
+      lowStockThreshold: lowStockThreshold,
+      purchasePrice: purchasePrice,
     );
   }
 
@@ -54,6 +84,11 @@ class Product extends Equatable {
     double? price,
     String? category,
     String? description,
+    String? itemType,
+    String? model,
+    int? stockQty,
+    int? lowStockThreshold,
+    double? purchasePrice,
   }) {
     return Product(
       id: id,
@@ -62,9 +97,26 @@ class Product extends Equatable {
       category: category ?? this.category,
       description: description ?? this.description,
       createdAt: createdAt,
+      itemType: itemType ?? this.itemType,
+      model: model ?? this.model,
+      stockQty: stockQty ?? this.stockQty,
+      lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
+      purchasePrice: purchasePrice ?? this.purchasePrice,
     );
   }
 
   @override
-  List<Object?> get props => [id, name, price, category, description, createdAt];
+  List<Object?> get props => [
+    id,
+    name,
+    price,
+    category,
+    description,
+    createdAt,
+    itemType,
+    model,
+    stockQty,
+    lowStockThreshold,
+    purchasePrice,
+  ];
 }

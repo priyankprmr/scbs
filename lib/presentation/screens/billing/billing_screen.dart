@@ -6,17 +6,40 @@ import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/order.dart';
 import '../../../data/models/order_item.dart';
+import '../../../data/models/product.dart';
 import '../../bloc/billing/billing_bloc.dart';
 import '../../bloc/billing/billing_event.dart';
 import '../../bloc/billing/billing_state.dart';
 import '../../bloc/settings/settings_bloc.dart';
 import '../../bloc/settings/settings_event.dart';
 import '../../bloc/settings/settings_state.dart';
+import '../../widgets/confirm_dialog.dart';
+import '../../widgets/product_picker.dart';
 
 class _ItemRowControllers {
   final TextEditingController particular = TextEditingController();
   final TextEditingController qty = TextEditingController();
   final TextEditingController rate = TextEditingController();
+
+  String productId = '';
+  String? linkedProductName;
+  int? _availableStock;
+
+  bool get isLinked =>
+      linkedProductName != null && particular.text.trim() == linkedProductName;
+
+  int? get availableStock => isLinked ? _availableStock : null;
+
+  void selectProduct(Product product) {
+    productId = product.id;
+    linkedProductName = product.name;
+    _availableStock = product.stockQty;
+    particular.text = product.name;
+    rate.text = product.price == product.price.roundToDouble()
+        ? product.price.toStringAsFixed(0)
+        : product.price.toString();
+    if (qty.text.trim().isEmpty) qty.text = '1';
+  }
 
   String get amount {
     final q = double.tryParse(qty.text);
@@ -39,7 +62,7 @@ class _ItemRowControllers {
       return null;
     }
     return OrderItem(
-      productId: '',
+      productId: isLinked ? productId : '',
       productName: name,
       price: r,
       quantity: q,
@@ -66,6 +89,7 @@ class _BillingScreenState extends State<BillingScreen> {
     super.initState();
     context.read<SettingsBloc>().add(const LoadSettings());
     for (final row in _itemRows) {
+      row.particular.addListener(_onRowChanged);
       row.qty.addListener(_onRowChanged);
       row.rate.addListener(_onRowChanged);
     }
@@ -76,6 +100,7 @@ class _BillingScreenState extends State<BillingScreen> {
     _msController.dispose();
     _moController.dispose();
     for (final row in _itemRows) {
+      row.particular.removeListener(_onRowChanged);
       row.qty.removeListener(_onRowChanged);
       row.rate.removeListener(_onRowChanged);
       row.dispose();
@@ -89,6 +114,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
   void _addRow() {
     final newRow = _ItemRowControllers();
+    newRow.particular.addListener(_onRowChanged);
     newRow.qty.addListener(_onRowChanged);
     newRow.rate.addListener(_onRowChanged);
     setState(() => _itemRows.add(newRow));
@@ -97,6 +123,7 @@ class _BillingScreenState extends State<BillingScreen> {
   void _removeRow(int index) {
     setState(() {
       final row = _itemRows[index];
+      row.particular.removeListener(_onRowChanged);
       row.qty.removeListener(_onRowChanged);
       row.rate.removeListener(_onRowChanged);
       row.dispose();
@@ -130,10 +157,20 @@ class _BillingScreenState extends State<BillingScreen> {
     if (validRows.isEmpty) {
       return 'Please add at least one item with valid particulars, qty, and rate';
     }
+
+    for (final row in _itemRows) {
+      final item = row.toOrderItem();
+      if (item == null) continue;
+      final stock = row.availableStock;
+      if (stock != null && item.quantity > stock) {
+        return 'Insufficient stock for ${item.productName}. '
+            'Available: $stock';
+      }
+    }
     return null;
   }
 
-  void _validateAndSave() {
+  Future<void> _validateAndSave() async {
     final error = _validate();
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -148,11 +185,32 @@ class _BillingScreenState extends State<BillingScreen> {
         .cast<OrderItem>()
         .toList();
 
-    context.read<BillingBloc>().add(SaveBill(
-          customerName: _msController.text,
-          customerPhone: _moController.text,
-          items: items,
-        ));
+    final hasUnlinked = items.any((item) => item.productId.isEmpty);
+    if (hasUnlinked) {
+      final proceed = await showConfirmDialog(
+        context: context,
+        title: 'Unlinked Items',
+        message:
+            'Some items are not linked to inventory. Stock will not be updated for them.',
+        confirmLabel: 'Save Anyway',
+      );
+      if (proceed != true || !mounted) return;
+    }
+
+    context.read<BillingBloc>().add(
+      SaveBill(
+        customerName: _msController.text,
+        customerPhone: _moController.text,
+        items: items,
+      ),
+    );
+  }
+
+  Future<void> _pickProduct(int index) async {
+    final product = await showProductPicker(context);
+    if (product == null || !mounted) return;
+    _itemRows[index].selectProduct(product);
+    setState(() {});
   }
 
   void _showSavedPopup(Order order) {
@@ -204,12 +262,14 @@ class _BillingScreenState extends State<BillingScreen> {
       _msController.clear();
       _moController.clear();
       for (final row in _itemRows) {
+        row.particular.removeListener(_onRowChanged);
         row.qty.removeListener(_onRowChanged);
         row.rate.removeListener(_onRowChanged);
         row.dispose();
       }
       _itemRows.clear();
       final newRow = _ItemRowControllers();
+      newRow.particular.addListener(_onRowChanged);
       newRow.qty.addListener(_onRowChanged);
       newRow.rate.addListener(_onRowChanged);
       _itemRows.add(newRow);
@@ -283,22 +343,24 @@ class _BillingScreenState extends State<BillingScreen> {
                           itemRows: _itemRows,
                           onAddRow: _addRow,
                           onRemoveRow: _removeRow,
+                          onPickProduct: _pickProduct,
                           guaranteeMonths: months,
                         );
                       },
                     ),
                     const SizedBox(height: 20),
-                    
                   ],
                 ),
               ),
               Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 24,
+                ),
                 child: Column(
                   children: [
                     _Total(total: total),
-                    const SizedBox(height: 12,),
+                    const SizedBox(height: 12),
                     _Footer(),
                   ],
                 ),
@@ -405,10 +467,7 @@ class _CustomerBillInfo extends StatelessWidget {
                   'Date: ',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text(
-                  date,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
+                Text(date, style: const TextStyle(fontWeight: FontWeight.bold)),
               ],
             ),
           ),
@@ -457,12 +516,14 @@ class _ItemsAndTerms extends StatelessWidget {
   final List<_ItemRowControllers> itemRows;
   final VoidCallback onAddRow;
   final void Function(int) onRemoveRow;
+  final void Function(int) onPickProduct;
   final int guaranteeMonths;
 
   const _ItemsAndTerms({
     required this.itemRows,
     required this.onAddRow,
     required this.onRemoveRow,
+    required this.onPickProduct,
     required this.guaranteeMonths,
   });
 
@@ -488,6 +549,7 @@ class _ItemsAndTerms extends StatelessWidget {
                 canRemove: itemRows.length > 1,
                 onAdd: onAddRow,
                 onRemove: () => onRemoveRow(index),
+                onPick: () => onPickProduct(index),
               );
             }),
             const Divider(height: 16),
@@ -505,11 +567,20 @@ class _ItemsAndTerms extends StatelessWidget {
         const SizedBox(width: 40),
         const Expanded(flex: 4, child: Text('Particulars', style: style)),
         const SizedBox(width: 6),
-        const Expanded(flex: 1, child: Text('Qty', style: style, textAlign: TextAlign.center)),
+        const Expanded(
+          flex: 1,
+          child: Text('Qty', style: style, textAlign: TextAlign.center),
+        ),
         const SizedBox(width: 6),
-        const Expanded(flex: 1, child: Text('Rate', style: style, textAlign: TextAlign.center)),
+        const Expanded(
+          flex: 1,
+          child: Text('Rate', style: style, textAlign: TextAlign.center),
+        ),
         const SizedBox(width: 6),
-        const Expanded(flex: 1, child: Text('Amount', style: style, textAlign: TextAlign.center)),
+        const Expanded(
+          flex: 1,
+          child: Text('Amount', style: style, textAlign: TextAlign.center),
+        ),
       ],
     );
   }
@@ -550,6 +621,7 @@ class _ItemRow extends StatefulWidget {
   final bool canRemove;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
+  final VoidCallback onPick;
 
   const _ItemRow({
     required this.controllers,
@@ -557,6 +629,7 @@ class _ItemRow extends StatefulWidget {
     required this.canRemove,
     required this.onAdd,
     required this.onRemove,
+    required this.onPick,
   });
 
   @override
@@ -613,17 +686,34 @@ class _ItemRowState extends State<_ItemRow> {
                     onPressed: widget.onAdd,
                   )
                 : widget.canRemove
-                    ? IconButton(
-                        icon: const Icon(Icons.remove_circle_outline, size: 22),
-                        padding: EdgeInsets.zero,
-                        color: const Color(0xFFB71C1C),
-                        onPressed: widget.onRemove,
-                      )
-                    : const SizedBox.shrink(),
+                ? IconButton(
+                    icon: const Icon(Icons.remove_circle_outline, size: 22),
+                    padding: EdgeInsets.zero,
+                    color: const Color(0xFFB71C1C),
+                    onPressed: widget.onRemove,
+                  )
+                : const SizedBox.shrink(),
           ),
           Expanded(
             flex: 4,
-            child: _EditableField(controller: widget.controllers.particular),
+            child: _EditableField(
+              controller: widget.controllers.particular,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  widget.controllers.isLinked
+                      ? Icons.inventory_2
+                      : Icons.inventory_2_outlined,
+                  size: 18,
+                  color: const Color(0xFFB71C1C),
+                ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                tooltip: widget.controllers.availableStock != null
+                    ? 'Stock: ${widget.controllers.availableStock}'
+                    : 'Link inventory product',
+                onPressed: widget.onPick,
+              ),
+            ),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -639,7 +729,9 @@ class _ItemRowState extends State<_ItemRow> {
             flex: 1,
             child: _EditableField(
               controller: widget.controllers.rate,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -662,11 +754,13 @@ class _EditableField extends StatelessWidget {
   final TextEditingController controller;
   final TextInputType? keyboardType;
   final TextAlign textAlign;
+  final Widget? suffixIcon;
 
   const _EditableField({
     required this.controller,
     this.keyboardType,
     this.textAlign = TextAlign.start,
+    this.suffixIcon,
   });
 
   @override
@@ -676,13 +770,14 @@ class _EditableField extends StatelessWidget {
       keyboardType: keyboardType,
       textAlign: textAlign,
       style: Theme.of(context).textTheme.bodyMedium,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         isDense: true,
-        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-        enabledBorder: UnderlineInputBorder(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        suffixIcon: suffixIcon,
+        enabledBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Color(0xFFDCBABA)),
         ),
-        focusedBorder: UnderlineInputBorder(
+        focusedBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: Color(0xFFB71C1C), width: 1.5),
         ),
       ),

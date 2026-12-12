@@ -6,10 +6,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('SCBS'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('SCBS'), centerTitle: true),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: GridView.count(
@@ -35,6 +32,12 @@ class HomeScreen extends StatelessWidget {
             //   color: Colors.orange,
             //   onTap: () => Navigator.pushNamed(context, '/products'),
             // ),
+            _Tile(
+              icon: Icons.inventory_2,
+              label: 'Inventory',
+              color: Colors.orange,
+              onTap: () => Navigator.pushNamed(context, '/inventory'),
+            ),
             _Tile(
               icon: Icons.history,
               label: 'Orders',
