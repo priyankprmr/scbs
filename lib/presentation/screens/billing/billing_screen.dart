@@ -831,6 +831,7 @@ class _Footer extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text('This is an ESTIMATE.', style: style),
               Text('\u2022 Subject to Ahmedabad Jurisdiction', style: style),
               Text('\u2022 Fix Rate... Thanks...', style: style),
               Text(
