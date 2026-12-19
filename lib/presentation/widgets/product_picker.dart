@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants/inventory_types.dart';
-import '../../core/utils/currency_formatter.dart';
 import '../../data/models/product.dart';
 import '../../data/repositories/product_repository.dart';
 
@@ -47,7 +46,8 @@ class _ProductPickerSheetState extends State<_ProductPickerSheet> {
       if (lower.isEmpty) return true;
       return product.name.toLowerCase().contains(lower) ||
           product.model.toLowerCase().contains(lower) ||
-          product.category.toLowerCase().contains(lower);
+          product.category.toLowerCase().contains(lower) ||
+          (product.size?.toLowerCase().contains(lower) ?? false);
     }).toList();
   }
 
@@ -97,36 +97,14 @@ class _ProductPickerSheetState extends State<_ProductPickerSheet> {
                   itemCount: products.length,
                   itemBuilder: (context, index) {
                     final product = products[index];
-                    final outOfStock = product.stockQty <= 0;
                     return ListTile(
-                      enabled: !outOfStock,
-                      title: Text(product.name),
+                      title: Text(product.displayName),
                       subtitle: Text(
                         '${ItemType.fromValue(product.itemType).label} · '
                         '${product.category}'
                         '${product.model.isEmpty ? '' : ' · ${product.model}'}',
                       ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(formatCurrency(product.price)),
-                          Text(
-                            outOfStock
-                                ? 'Out of stock'
-                                : 'Stock: ${product.stockQty}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: outOfStock
-                                  ? Colors.red
-                                  : Colors.green.shade700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      onTap: outOfStock
-                          ? null
-                          : () => Navigator.pop(context, product),
+                      onTap: () => Navigator.pop(context, product),
                     );
                   },
                 ),

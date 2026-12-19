@@ -16,6 +16,14 @@ enum ItemType {
   }
 }
 
+const List<String> productSizes = [
+  '12 inch',
+  '14 inch',
+  '16 inch',
+  '18 inch',
+  '26 inch',
+];
+
 const Map<ItemType, List<String>> defaultItemSubtypes = {
   ItemType.cooler: [
     'Desert Cooler',

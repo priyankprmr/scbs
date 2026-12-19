@@ -28,13 +28,14 @@ class ProductAdapter extends TypeAdapter<Product> {
       stockQty: fields[8] == null ? 0 : (fields[8] as num).toInt(),
       lowStockThreshold: fields[9] == null ? 0 : (fields[9] as num).toInt(),
       purchasePrice: fields[10] == null ? 0 : (fields[10] as num).toDouble(),
+      size: fields[11] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Product obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(12)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +57,9 @@ class ProductAdapter extends TypeAdapter<Product> {
       ..writeByte(9)
       ..write(obj.lowStockThreshold)
       ..writeByte(10)
-      ..write(obj.purchasePrice);
+      ..write(obj.purchasePrice)
+      ..writeByte(11)
+      ..write(obj.size);
   }
 
   @override

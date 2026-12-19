@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/inventory_types.dart';
-import '../../../core/utils/currency_formatter.dart';
 import '../../../data/models/product.dart';
 import '../../../services/inventory_service.dart';
 import '../../bloc/inventory/inventory_bloc.dart';
@@ -331,10 +330,6 @@ class _InventoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final itemType = ItemType.fromValue(product.itemType);
-    final lowStock =
-        product.lowStockThreshold > 0 &&
-        product.stockQty <= product.lowStockThreshold;
-    final outOfStock = product.stockQty <= 0;
 
     return ListTile(
       selected: isSelected,
@@ -344,73 +339,40 @@ class _InventoryTile extends StatelessWidget {
       ),
       title: Text(
         product.model.isEmpty
-            ? product.name
-            : '${product.name} · ${product.model}',
+            ? product.displayName
+            : '${product.displayName} · ${product.model}',
       ),
-      subtitle: Text(
-        '${itemType.label} · ${product.category} — '
-        '${formatCurrency(product.price)}',
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color:
-                  (outOfStock
-                          ? Colors.red
-                          : lowStock
-                          ? Colors.orange
-                          : Colors.green)
-                      .withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              'Stock ${product.stockQty}',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: outOfStock
-                    ? Colors.red.shade700
-                    : lowStock
-                    ? Colors.orange.shade800
-                    : Colors.green.shade700,
-              ),
-            ),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'edit':
-                  onEdit();
-                  break;
-                case 'in':
-                  onStockIn();
-                  break;
-                case 'out':
-                  onStockOut();
-                  break;
-                case 'adjust':
-                  onAdjust();
-                  break;
-                case 'history':
-                  onHistory();
-                  break;
-                case 'delete':
-                  onDelete();
-                  break;
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Edit')),
-              PopupMenuItem(value: 'in', child: Text('Stock In')),
-              PopupMenuItem(value: 'out', child: Text('Stock Out')),
-              PopupMenuItem(value: 'adjust', child: Text('Adjust Stock')),
-              PopupMenuItem(value: 'history', child: Text('Stock History')),
-              PopupMenuItem(value: 'delete', child: Text('Delete')),
-            ],
-          ),
+      subtitle: Text('${itemType.label} · ${product.category}'),
+      trailing: PopupMenuButton<String>(
+        onSelected: (value) {
+          switch (value) {
+            case 'edit':
+              onEdit();
+              break;
+            case 'in':
+              onStockIn();
+              break;
+            case 'out':
+              onStockOut();
+              break;
+            case 'adjust':
+              onAdjust();
+              break;
+            case 'history':
+              onHistory();
+              break;
+            case 'delete':
+              onDelete();
+              break;
+          }
+        },
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'edit', child: Text('Edit')),
+          PopupMenuItem(value: 'in', child: Text('Stock In')),
+          PopupMenuItem(value: 'out', child: Text('Stock Out')),
+          PopupMenuItem(value: 'adjust', child: Text('Adjust Stock')),
+          PopupMenuItem(value: 'history', child: Text('Stock History')),
+          PopupMenuItem(value: 'delete', child: Text('Delete')),
         ],
       ),
       onTap: onTap,

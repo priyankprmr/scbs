@@ -32,12 +32,10 @@ class _ItemRowControllers {
 
   void selectProduct(Product product) {
     productId = product.id;
-    linkedProductName = product.name;
+    final displayName = product.displayName;
+    linkedProductName = displayName;
     _availableStock = product.stockQty;
-    particular.text = product.name;
-    rate.text = product.price == product.price.roundToDouble()
-        ? product.price.toStringAsFixed(0)
-        : product.price.toString();
+    particular.text = displayName;
     if (qty.text.trim().isEmpty) qty.text = '1';
   }
 
@@ -163,8 +161,7 @@ class _BillingScreenState extends State<BillingScreen> {
       if (item == null) continue;
       final stock = row.availableStock;
       if (stock != null && item.quantity > stock) {
-        return 'Insufficient stock for ${item.productName}. '
-            'Available: $stock';
+        return 'Insufficient stock for ${item.productName}';
       }
     }
     return null;
@@ -708,8 +705,8 @@ class _ItemRowState extends State<_ItemRow> {
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                tooltip: widget.controllers.availableStock != null
-                    ? 'Stock: ${widget.controllers.availableStock}'
+                tooltip: widget.controllers.isLinked
+                    ? 'Linked to inventory'
                     : 'Link inventory product',
                 onPressed: widget.onPick,
               ),

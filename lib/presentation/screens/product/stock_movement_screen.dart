@@ -79,16 +79,9 @@ class _MovementTile extends StatelessWidget {
           if (movement.note.isNotEmpty) movement.note,
         ].join(' · '),
       ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            '${isIncoming ? '+' : ''}${movement.delta}',
-            style: TextStyle(color: color, fontWeight: FontWeight.bold),
-          ),
-          Text('Balance: ${movement.stockAfter}'),
-        ],
+      trailing: Text(
+        '${isIncoming ? '+' : ''}${movement.delta}',
+        style: TextStyle(color: color, fontWeight: FontWeight.bold),
       ),
     );
   }

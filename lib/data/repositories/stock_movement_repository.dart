@@ -29,4 +29,6 @@ class StockMovementRepository {
 
   Future<void> insert(StockMovement movement) =>
       _box.put(movement.id, movement);
+
+  Future<void> clear() => _box.clear();
 }

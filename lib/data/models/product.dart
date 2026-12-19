@@ -39,6 +39,9 @@ class Product extends Equatable {
   @HiveField(10)
   final double purchasePrice;
 
+  @HiveField(11)
+  final String? size;
+
   const Product({
     required this.id,
     required this.name,
@@ -51,11 +54,12 @@ class Product extends Equatable {
     this.stockQty = 0,
     this.lowStockThreshold = 0,
     this.purchasePrice = 0,
+    this.size,
   });
 
   factory Product.create({
     required String name,
-    required double price,
+    double price = 0,
     required String category,
     String description = '',
     String itemType = 'cooler',
@@ -63,6 +67,7 @@ class Product extends Equatable {
     int stockQty = 0,
     int lowStockThreshold = 0,
     double purchasePrice = 0,
+    String? size,
   }) {
     return Product(
       id: const Uuid().v4(),
@@ -76,6 +81,7 @@ class Product extends Equatable {
       stockQty: stockQty,
       lowStockThreshold: lowStockThreshold,
       purchasePrice: purchasePrice,
+      size: size,
     );
   }
 
@@ -89,6 +95,8 @@ class Product extends Equatable {
     int? stockQty,
     int? lowStockThreshold,
     double? purchasePrice,
+    String? size,
+    bool clearSize = false,
   }) {
     return Product(
       id: id,
@@ -102,7 +110,13 @@ class Product extends Equatable {
       stockQty: stockQty ?? this.stockQty,
       lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       purchasePrice: purchasePrice ?? this.purchasePrice,
+      size: clearSize ? null : (size ?? this.size),
     );
+  }
+
+  String get displayName {
+    final sizeValue = size?.trim() ?? '';
+    return sizeValue.isEmpty ? name : '$sizeValue $name';
   }
 
   @override
@@ -118,5 +132,6 @@ class Product extends Equatable {
     stockQty,
     lowStockThreshold,
     purchasePrice,
+    size,
   ];
 }

@@ -55,7 +55,8 @@ class InventoryBloc extends Bloc<InventoryEvent, InventoryState> {
         products = products.where((product) {
           return product.name.toLowerCase().contains(lower) ||
               product.model.toLowerCase().contains(lower) ||
-              product.category.toLowerCase().contains(lower);
+              product.category.toLowerCase().contains(lower) ||
+              (product.size?.toLowerCase().contains(lower) ?? false);
         }).toList();
       }
 

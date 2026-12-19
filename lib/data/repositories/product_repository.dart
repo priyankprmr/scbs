@@ -26,6 +26,8 @@ class ProductRepository {
 
   Future<void> delete(String id) => _box.delete(id);
 
+  Future<void> clear() => _box.clear();
+
   List<Product> search(String query) {
     if (query.isEmpty) return getAll();
     final lower = query.toLowerCase();
@@ -33,7 +35,8 @@ class ProductRepository {
       return p.name.toLowerCase().contains(lower) ||
           p.category.toLowerCase().contains(lower) ||
           p.model.toLowerCase().contains(lower) ||
-          p.itemType.toLowerCase().contains(lower);
+          p.itemType.toLowerCase().contains(lower) ||
+          (p.size?.toLowerCase().contains(lower) ?? false);
     }).toList();
   }
 }

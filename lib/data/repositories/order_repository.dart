@@ -17,6 +17,8 @@ class OrderRepository {
 
   Future<void> delete(String id) => _box.delete(id);
 
+  Future<void> clear() => _box.clear();
+
   List<Order> search(String query) {
     if (query.isEmpty) return getAll();
     final lower = query.toLowerCase();

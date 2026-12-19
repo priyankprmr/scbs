@@ -62,9 +62,7 @@ class _StockActionDialogState extends State<_StockActionDialog> {
   @override
   void initState() {
     super.initState();
-    _quantityController = TextEditingController(
-      text: _isAdjust ? widget.product.stockQty.toString() : '',
-    );
+    _quantityController = TextEditingController();
   }
 
   @override
@@ -86,9 +84,7 @@ class _StockActionDialogState extends State<_StockActionDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${widget.product.name} · Current stock: ${widget.product.stockQty}',
-              ),
+              Text(widget.product.name),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _quantityController,

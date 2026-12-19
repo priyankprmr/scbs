@@ -20,13 +20,10 @@ class ProductFormScreen extends StatefulWidget {
 class _ProductFormScreenState extends State<ProductFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _modelController;
-  late final TextEditingController _priceController;
-  late final TextEditingController _purchasePriceController;
-  late final TextEditingController _stockController;
-  late final TextEditingController _thresholdController;
   late final TextEditingController _descriptionController;
   late ItemType _selectedType;
   late String _selectedCategory;
+  late String _selectedSize;
   final _formKey = GlobalKey<FormState>();
 
   bool get isEdit => widget.product != null;
@@ -36,20 +33,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     super.initState();
     _nameController = TextEditingController(text: widget.product?.name ?? '');
     _modelController = TextEditingController(text: widget.product?.model ?? '');
-    _priceController = TextEditingController(
-      text: widget.product != null ? widget.product!.price.toString() : '',
-    );
-    _purchasePriceController = TextEditingController(
-      text: widget.product != null && widget.product!.purchasePrice > 0
-          ? widget.product!.purchasePrice.toString()
-          : '',
-    );
-    _stockController = TextEditingController(
-      text: widget.product?.stockQty.toString() ?? '0',
-    );
-    _thresholdController = TextEditingController(
-      text: widget.product?.lowStockThreshold.toString() ?? '0',
-    );
     _descriptionController = TextEditingController(
       text: widget.product?.description ?? '',
     );
@@ -58,16 +41,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _selectedCategory = existing.isNotEmpty
         ? existing
         : defaultItemSubtypes[_selectedType]!.first;
+    _selectedSize = widget.product?.size ?? '';
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _modelController.dispose();
-    _priceController.dispose();
-    _purchasePriceController.dispose();
-    _stockController.dispose();
-    _thresholdController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -76,6 +56,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final options = [...defaultItemSubtypes[_selectedType]!];
     if (!options.contains(_selectedCategory)) {
       options.insert(0, _selectedCategory);
+    }
+    return options;
+  }
+
+  List<String> get _sizeOptions {
+    final options = [...productSizes];
+    if (_selectedSize.isNotEmpty && !options.contains(_selectedSize)) {
+      options.insert(0, _selectedSize);
     }
     return options;
   }
@@ -109,6 +97,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               },
             ),
             const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedSize,
+              decoration: const InputDecoration(labelText: 'Size'),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('None')),
+                ..._sizeOptions.map(
+                  (s) => DropdownMenuItem(value: s, child: Text(s)),
+                ),
+              ],
+              onChanged: (value) {
+                setState(() => _selectedSize = value ?? '');
+              },
+            ),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _nameController,
               decoration: const InputDecoration(labelText: 'Name'),
@@ -134,53 +136,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _priceController,
-              decoration: const InputDecoration(
-                labelText: 'Selling Price',
-                prefixText: '₹ ',
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: validatePrice,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _purchasePriceController,
-              decoration: const InputDecoration(
-                labelText: 'Purchase Price (optional)',
-                prefixText: '₹ ',
-              ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              validator: _validateOptionalPrice,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _stockController,
-              enabled: !isEdit,
-              decoration: InputDecoration(
-                labelText: isEdit ? 'Current Stock' : 'Opening Stock',
-                helperText: isEdit
-                    ? 'Use stock adjustments to change stock'
-                    : null,
-              ),
-              keyboardType: TextInputType.number,
-              validator: _validateNonNegativeInt,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _thresholdController,
-              decoration: const InputDecoration(
-                labelText: 'Low Stock Threshold',
-                helperText: 'Show a warning at or below this quantity',
-              ),
-              keyboardType: TextInputType.number,
-              validator: _validateNonNegativeInt,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
               controller: _descriptionController,
               decoration: const InputDecoration(labelText: 'Description'),
               maxLines: 3,
@@ -196,49 +151,22 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     );
   }
 
-  String? _validateOptionalPrice(String? value) {
-    if (value == null || value.trim().isEmpty) return null;
-    final price = double.tryParse(value.trim());
-    if (price == null || price < 0) return 'Enter a valid price';
-    return null;
-  }
-
-  String? _validateNonNegativeInt(String? value) {
-    if (value == null || value.trim().isEmpty) return null;
-    final qty = int.tryParse(value.trim());
-    if (qty == null || qty < 0) return 'Enter a valid quantity';
-    return null;
-  }
-
-  int _parseInt(String value) {
-    final parsed = int.tryParse(value.trim());
-    return parsed == null || parsed < 0 ? 0 : parsed;
-  }
-
-  double _parsePrice(String value) {
-    final parsed = double.tryParse(value.trim());
-    return parsed == null || parsed < 0 ? 0 : parsed;
-  }
-
   void _save(ProductBloc bloc) {
     if (!_formKey.currentState!.validate()) return;
 
-    final price = double.parse(_priceController.text.trim());
-    final purchasePrice = _parsePrice(_purchasePriceController.text);
-    final threshold = _parseInt(_thresholdController.text);
+    final size = _selectedSize.trim().isEmpty ? null : _selectedSize.trim();
 
     if (isEdit) {
       bloc.add(
         UpdateProduct(
           widget.product!.copyWith(
             name: _nameController.text.trim(),
-            price: price,
             category: _selectedCategory,
             description: _descriptionController.text.trim(),
             itemType: _selectedType.value,
             model: _modelController.text.trim(),
-            lowStockThreshold: threshold,
-            purchasePrice: purchasePrice,
+            size: size,
+            clearSize: size == null,
           ),
         ),
       );
@@ -247,14 +175,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         AddProduct(
           Product.create(
             name: _nameController.text.trim(),
-            price: price,
             category: _selectedCategory,
             description: _descriptionController.text.trim(),
             itemType: _selectedType.value,
             model: _modelController.text.trim(),
-            stockQty: _parseInt(_stockController.text),
-            lowStockThreshold: threshold,
-            purchasePrice: purchasePrice,
+            size: size,
           ),
         ),
       );

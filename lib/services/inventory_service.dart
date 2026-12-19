@@ -61,9 +61,7 @@ class InventoryService {
     }
     final product = _requireProduct(productId);
     if (quantity > product.stockQty) {
-      throw InventoryException(
-        'Insufficient stock for ${product.name}. Available: ${product.stockQty}',
-      );
+      throw InventoryException('Insufficient stock for ${product.name}');
     }
     final newStock = product.stockQty - quantity;
     final updated = product.copyWith(stockQty: newStock);
@@ -115,10 +113,7 @@ class InventoryService {
         throw InventoryException('Product no longer exists for this item');
       }
       if (entry.value > product.stockQty) {
-        throw InventoryException(
-          'Insufficient stock for ${product.name}. '
-          'Available: ${product.stockQty}, requested: ${entry.value}',
-        );
+        throw InventoryException('Insufficient stock for ${product.name}');
       }
     }
   }
@@ -194,7 +189,7 @@ class InventoryService {
     final product = _requireProduct(productId);
     if (product.stockQty != 0) {
       throw InventoryException(
-        'Cannot delete ${product.name} while it has stock of ${product.stockQty}',
+        'Cannot delete ${product.name} while it has stock',
       );
     }
     final movements = _movementRepository.getByProduct(productId);
