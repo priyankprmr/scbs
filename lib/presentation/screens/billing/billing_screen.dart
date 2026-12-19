@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/validators.dart';
 import '../../../data/models/order.dart';
 import '../../../data/models/order_item.dart';
 import '../../../data/models/product.dart';
+import '../../../services/bill_pdf_service.dart';
 import '../../bloc/billing/billing_bloc.dart';
 import '../../bloc/billing/billing_event.dart';
 import '../../bloc/billing/billing_state.dart';
@@ -15,6 +15,9 @@ import '../../bloc/settings/settings_event.dart';
 import '../../bloc/settings/settings_state.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/product_picker.dart';
+import 'bill_data.dart';
+import 'bill_document.dart';
+import 'bill_pdf_viewer_screen.dart';
 
 class _ItemRowControllers {
   final TextEditingController particular = TextEditingController();
@@ -168,6 +171,7 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Future<void> _validateAndSave() async {
+    FocusScope.of(context).unfocus();
     final error = _validate();
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -210,46 +214,112 @@ class _BillingScreenState extends State<BillingScreen> {
     setState(() {});
   }
 
+  BillData _buildBillData() {
+    final settingsState = context.read<SettingsBloc>().state;
+    final months = settingsState is SettingsLoaded
+        ? settingsState.settings.guaranteeMonths
+        : 6;
+    return BillData(
+      date: formatDate(DateTime.now()),
+      customerName: _msController.text,
+      customerPhone: _moController.text,
+      rows: _itemRows
+          .map(
+            (row) => BillRow(
+              particular: row.particular.text,
+              qty: row.qty.text,
+              rate: row.rate.text,
+              amount: row.amount,
+            ),
+          )
+          .toList(),
+      guaranteeMonths: months,
+      total: _calculateTotal(),
+    );
+  }
+
   void _showSavedPopup(Order order) {
     final theme = Theme.of(context);
+    final pdfService = context.read<BillPdfService>();
+    final billData = _buildBillData();
+    var isGenerating = false;
+
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.green.shade600, size: 28),
-            const SizedBox(width: 8),
-            const Text('Bill Saved'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.check_circle, color: Colors.green.shade600, size: 28),
+              const SizedBox(width: 8),
+              const Text('Bill Saved'),
+            ],
+          ),
+          content: Text(
+            'Order ${order.invoiceNo} has been saved successfully.',
+            style: theme.textTheme.bodyMedium,
+          ),
+          actionsAlignment: MainAxisAlignment.spaceEvenly,
+          actions: [
+            OutlinedButton.icon(
+              onPressed: isGenerating
+                  ? null
+                  : () async {
+                      setDialogState(() => isGenerating = true);
+                      try {
+                        final bytes = await pdfService.buildBillPdf(
+                          context,
+                          billData,
+                        );
+                        if (!ctx.mounted) return;
+                        setDialogState(() => isGenerating = false);
+                        Navigator.of(ctx).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                BillPdfViewerScreen(pdfBytes: bytes),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() => isGenerating = false);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Failed to generate PDF: $e'),
+                            backgroundColor: Colors.red.shade700,
+                          ),
+                        );
+                      }
+                    },
+              icon: isGenerating
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.picture_as_pdf, size: 20),
+              label: Text(isGenerating ? 'Generating...' : 'View PDF'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFB71C1C),
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _resetForm();
+              },
+              icon: const Icon(Icons.close, size: 20),
+              label: const Text('Close & Reset'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB71C1C),
+              ),
+            ),
           ],
         ),
-        content: Text(
-          'Order ${order.invoiceNo} has been saved successfully.',
-          style: theme.textTheme.bodyMedium,
-        ),
-        actionsAlignment: MainAxisAlignment.spaceEvenly,
-        actions: [
-          OutlinedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.picture_as_pdf, size: 20),
-            label: const Text('View PDF'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFB71C1C),
-            ),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _resetForm();
-            },
-            icon: const Icon(Icons.close, size: 20),
-            label: const Text('Close & Reset'),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFB71C1C),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -325,7 +395,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(12),
                   children: [
-                    _Header(),
+                    const BillHeader(),
                     _CustomerBillInfo(
                       msController: _msController,
                       moController: _moController,
@@ -356,9 +426,9 @@ class _BillingScreenState extends State<BillingScreen> {
                 ),
                 child: Column(
                   children: [
-                    _Total(total: total),
+                    BillTotalCard(total: total),
                     const SizedBox(height: 12),
-                    _Footer(),
+                    const BillFooter(),
                   ],
                 ),
               ),
@@ -366,71 +436,6 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Center(
-          child: Text(
-            '\u0965\u0965 \u0ab6\u0acd\u0ab0\u0ac0 \u0a97\u0aa3\u0ac7\u0ab6\u0abe\u0aaf \u0aa8\u0aae\u0a83 \u0965\u0965',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: const Color(0xFFB71C1C),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Text(
-            'M. 97257 54672',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontStyle: FontStyle.italic,
-              color: Colors.grey.shade700,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'SHIVAM AIR COOLER',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w900,
-            color: const Color(0xFFB71C1C),
-            letterSpacing: 2,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFB71C1C),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            'All Type Of Cooler Sales & Service',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Nr. Ramapir Temple, Prakashnagar, Chandlodiya, Ahmedabad.',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 8),
-        const Divider(color: Colors.red, thickness: 1),
-      ],
     );
   }
 }
@@ -537,7 +542,7 @@ class _ItemsAndTerms extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeaderRow(),
+            const BillItemsHeaderRow(),
             const SizedBox(height: 6),
             ...List.generate(itemRows.length, (index) {
               return _ItemRow(
@@ -550,65 +555,11 @@ class _ItemsAndTerms extends StatelessWidget {
               );
             }),
             const Divider(height: 16),
-            ..._terms(context),
+            BillTerms(guaranteeMonths: guaranteeMonths),
           ],
         ),
       ),
     );
-  }
-
-  Widget _buildHeaderRow() {
-    const style = TextStyle(fontWeight: FontWeight.bold, fontSize: 13);
-    return Row(
-      children: [
-        const SizedBox(width: 40),
-        const Expanded(flex: 4, child: Text('Particulars', style: style)),
-        const SizedBox(width: 6),
-        const Expanded(
-          flex: 1,
-          child: Text('Qty', style: style, textAlign: TextAlign.center),
-        ),
-        const SizedBox(width: 6),
-        const Expanded(
-          flex: 1,
-          child: Text('Rate', style: style, textAlign: TextAlign.center),
-        ),
-        const SizedBox(width: 6),
-        const Expanded(
-          flex: 1,
-          child: Text('Amount', style: style, textAlign: TextAlign.center),
-        ),
-      ],
-    );
-  }
-
-  List<Widget> _terms(BuildContext context) {
-    const style = TextStyle(
-      color: Color(0xFFB71C1C),
-      fontWeight: FontWeight.bold,
-      fontSize: 22,
-    );
-    return [
-      Text(
-        '\u25cf \u0aae\u0acb\u0a9f\u0ab0 \u0aaa\u0a82\u0aaa \u0a97\u0ac7\u0ab0\u0a82\u0a9f\u0ac0  $guaranteeMonths months',
-        style: style,
-      ),
-      const SizedBox(height: 10),
-      Text(
-        '\u25cf \u0a97\u0ac7\u0ab0\u0a82\u0a9f\u0ac0 \u0aae\u0abe\u0a82 \u0ab9\u0acb\u0ab5\u0abe \u0a9b\u0aa4\u0abe \u0a9c\u0acb \u0a95\u0ac1\u0ab2\u0ab0 \u0ab0\u0ac0\u0aaa\u0ac7\u0ab0 \u0a95\u0ab0\u0ab5\u0abe \u0aae\u0abe\u0aa3\u0ab8 \u0a98\u0ab0\u0ac7 \u0a86\u0ab5\u0ac7 \u0aa4\u0acb \u0a9a\u0abe\u0ab0\u0acd\u0a9c \u0ab2\u0ac7\u0ab5\u0abe\u0aae\u0abe\u0a82 \u0a86\u0ab5\u0ab6\u0ac7.',
-        style: style,
-      ),
-      const SizedBox(height: 6),
-      Text(
-        '\u25cf \u0a95\u0ac1\u0ab2\u0ab0 \u0ab0\u0ac0\u0aaa\u0ac7\u0ab0\u0ac0\u0a82\u0a97 \u0a95\u0ab0\u0ab5\u0abe \u0aae\u0abe\u0aa3\u0ab8 \u0a98\u0ab0\u0ac7 \u0aa8\u0ab9\u0ac0\u0a82 \u0a86\u0ab5\u0ac7.',
-        style: style,
-      ),
-      const SizedBox(height: 6),
-      Text(
-        '\u25cf \u0ab5\u0ac7\u0a9a\u0ac7\u0ab2\u0acb \u0aae\u0abe\u0ab2 \u0aaa\u0abe\u0a9b\u0acb \u0ab2\u0ac7\u0ab5\u0abe\u0aae\u0abe\u0a82 \u0a86\u0ab5\u0ab6\u0ac7 \u0aa8\u0ab9\u0ac0\u0a82.',
-        style: style,
-      ),
-    ];
   }
 }
 
@@ -778,89 +729,6 @@ class _EditableField extends StatelessWidget {
           borderSide: BorderSide(color: Color(0xFFB71C1C), width: 1.5),
         ),
       ),
-    );
-  }
-}
-
-class _Total extends StatelessWidget {
-  final double total;
-
-  const _Total({required this.total});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      color: Colors.red.shade50,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: Color(0xFFB71C1C)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'TOTAL',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              total > 0 ? formatCurrency(total) : '\u20B9 \u2014',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodySmall;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('This is an ESTIMATE.', style: style),
-              Text('\u2022 Subject to Ahmedabad Jurisdiction', style: style),
-              Text('\u2022 Fix Rate... Thanks...', style: style),
-              Text(
-                '\u2022 \u0ab5\u0ac7\u0a9a\u0ac7\u0ab2\u0acb \u0aae\u0abe\u0ab2 \u0aaa\u0abe\u0a9b\u0acb \u0ab2\u0ac7\u0ab5\u0abe\u0aae\u0abe\u0a82 \u0a86\u0ab5\u0ab6\u0ac7 \u0aa8\u0ab9\u0ac0\u0a82.',
-                style: style,
-              ),
-              Text('E.\u0026.O.E.', style: style),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              'For, SHIVAM AIR COOLER',
-              style: style?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFFB71C1C),
-              ),
-            ),
-            const SizedBox(height: 32),
-            const Text(
-              '(Signature)',
-              style: TextStyle(decoration: TextDecoration.overline),
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

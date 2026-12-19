@@ -15,6 +15,7 @@ import 'presentation/bloc/order/order_bloc.dart';
 import 'presentation/bloc/product/product_bloc.dart';
 import 'presentation/bloc/settings/settings_bloc.dart';
 import 'services/app_data_service.dart';
+import 'services/bill_pdf_service.dart';
 import 'services/inventory_service.dart';
 
 void main() async {
@@ -34,6 +35,7 @@ void main() async {
     stockMovementRepo,
     settingsRepo,
   );
+  final billPdfService = BillPdfService();
 
   runApp(
     MultiRepositoryProvider(
@@ -45,6 +47,7 @@ void main() async {
         RepositoryProvider.value(value: stockMovementRepo),
         RepositoryProvider.value(value: inventoryService),
         RepositoryProvider.value(value: appDataService),
+        RepositoryProvider.value(value: billPdfService),
       ],
       child: MultiBlocProvider(
         providers: [
