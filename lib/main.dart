@@ -17,6 +17,7 @@ import 'presentation/bloc/settings/settings_bloc.dart';
 import 'services/app_data_service.dart';
 import 'services/bill_pdf_service.dart';
 import 'services/inventory_service.dart';
+import 'services/whatsapp_share_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,7 @@ void main() async {
     settingsRepo,
   );
   final billPdfService = BillPdfService();
+  final whatsAppShareService = WhatsAppShareService();
 
   runApp(
     MultiRepositoryProvider(
@@ -48,6 +50,7 @@ void main() async {
         RepositoryProvider.value(value: inventoryService),
         RepositoryProvider.value(value: appDataService),
         RepositoryProvider.value(value: billPdfService),
+        RepositoryProvider.value(value: whatsAppShareService),
       ],
       child: MultiBlocProvider(
         providers: [

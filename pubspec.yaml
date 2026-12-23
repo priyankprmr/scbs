@@ -21,6 +21,7 @@ dependencies:
   printing: ^5.14.3
   screenshot: ^3.0.0
   image: 4.5.4
+  whatsapp_share_plus: ^2.0.0
 
 dev_dependencies:
   flutter_test:

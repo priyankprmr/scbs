@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,6 +9,7 @@ import '../../../data/models/order.dart';
 import '../../../data/models/order_item.dart';
 import '../../../data/models/product.dart';
 import '../../../services/bill_pdf_service.dart';
+import '../../../services/whatsapp_share_service.dart';
 import '../../bloc/billing/billing_bloc.dart';
 import '../../bloc/billing/billing_event.dart';
 import '../../bloc/billing/billing_state.dart';
@@ -241,85 +244,155 @@ class _BillingScreenState extends State<BillingScreen> {
   void _showSavedPopup(Order order) {
     final theme = Theme.of(context);
     final pdfService = context.read<BillPdfService>();
+    final whatsAppShareService = context.read<WhatsAppShareService>();
     final billData = _buildBillData();
+    Uint8List? cachedPdf;
     var isGenerating = false;
+    var isSharing = false;
+
+    Future<Uint8List> ensurePdf() async {
+      if (cachedPdf != null) return cachedPdf!;
+      final bytes = await pdfService.buildBillPdf(context, billData);
+      cachedPdf = bytes;
+      return bytes;
+    }
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.check_circle, color: Colors.green.shade600, size: 28),
-              const SizedBox(width: 8),
-              const Text('Bill Saved'),
+        builder: (ctx, setDialogState) {
+          final isBusy = isGenerating || isSharing;
+
+          Future<void> viewPdf() async {
+            setDialogState(() => isGenerating = true);
+            try {
+              final bytes = await ensurePdf();
+              if (!ctx.mounted) return;
+              setDialogState(() => isGenerating = false);
+              Navigator.of(ctx).push(
+                MaterialPageRoute(
+                  builder: (_) => BillPdfViewerScreen(pdfBytes: bytes),
+                ),
+              );
+            } catch (e) {
+              if (!ctx.mounted) return;
+              setDialogState(() => isGenerating = false);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to generate PDF: $e'),
+                  backgroundColor: Colors.red.shade700,
+                ),
+              );
+            }
+          }
+
+          Future<void> shareOnWhatsApp() async {
+            setDialogState(() => isSharing = true);
+            try {
+              final bytes = await ensurePdf();
+              if (!mounted) return;
+              await whatsAppShareService.shareBillPdf(
+                pdfBytes: bytes,
+                invoiceNo: order.invoiceNo,
+                customerPhone: order.customerPhone,
+                total: order.grandTotal,
+              );
+              if (!ctx.mounted) return;
+              setDialogState(() => isSharing = false);
+            } on WhatsAppShareFailure catch (e) {
+              if (!ctx.mounted) return;
+              setDialogState(() => isSharing = false);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(e.message),
+                  backgroundColor: Colors.red.shade700,
+                ),
+              );
+            } catch (e) {
+              if (!ctx.mounted) return;
+              setDialogState(() => isSharing = false);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to share PDF: $e'),
+                  backgroundColor: Colors.red.shade700,
+                ),
+              );
+            }
+          }
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Row(
+              children: [
+                Icon(
+                  Icons.check_circle,
+                  color: Colors.green.shade600,
+                  size: 28,
+                ),
+                const SizedBox(width: 8),
+                const Text('Bill Saved'),
+              ],
+            ),
+            content: Text(
+              'Order ${order.invoiceNo} has been saved successfully.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            actionsAlignment: MainAxisAlignment.spaceEvenly,
+            actions: [
+              OutlinedButton.icon(
+                onPressed: isBusy ? null : viewPdf,
+                icon: isGenerating
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.picture_as_pdf, size: 20),
+                label: Text(isGenerating ? 'Generating...' : 'View PDF'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFB71C1C),
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: isBusy ? null : shareOnWhatsApp,
+                icon: isSharing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.share, size: 20),
+                label: Text(isSharing ? 'Sharing...' : 'Share on WhatsApp'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF25D366),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: isBusy
+                    ? null
+                    : () {
+                        Navigator.of(ctx).pop();
+                        _resetForm();
+                      },
+                icon: const Icon(Icons.close, size: 20),
+                label: const Text('Close & Reset'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFB71C1C),
+                ),
+              ),
             ],
-          ),
-          content: Text(
-            'Order ${order.invoiceNo} has been saved successfully.',
-            style: theme.textTheme.bodyMedium,
-          ),
-          actionsAlignment: MainAxisAlignment.spaceEvenly,
-          actions: [
-            OutlinedButton.icon(
-              onPressed: isGenerating
-                  ? null
-                  : () async {
-                      setDialogState(() => isGenerating = true);
-                      try {
-                        final bytes = await pdfService.buildBillPdf(
-                          context,
-                          billData,
-                        );
-                        if (!ctx.mounted) return;
-                        setDialogState(() => isGenerating = false);
-                        Navigator.of(ctx).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                BillPdfViewerScreen(pdfBytes: bytes),
-                          ),
-                        );
-                      } catch (e) {
-                        if (!ctx.mounted) return;
-                        setDialogState(() => isGenerating = false);
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Failed to generate PDF: $e'),
-                            backgroundColor: Colors.red.shade700,
-                          ),
-                        );
-                      }
-                    },
-              icon: isGenerating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.picture_as_pdf, size: 20),
-              label: Text(isGenerating ? 'Generating...' : 'View PDF'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFB71C1C),
-              ),
-            ),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _resetForm();
-              },
-              icon: const Icon(Icons.close, size: 20),
-              label: const Text('Close & Reset'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB71C1C),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
