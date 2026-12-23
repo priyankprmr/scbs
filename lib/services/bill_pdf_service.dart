@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -37,17 +38,21 @@ class BillPdfService {
     final imageWidth = (image.width ?? 1).toDouble();
     final imageHeight = (image.height ?? 1).toDouble();
     final pageWidth = PdfPageFormat.a4.width;
-    final pageHeight = pageWidth * imageHeight / imageWidth;
+    final contentHeight = pageWidth * imageHeight / imageWidth;
+    final pageHeight = math.max(PdfPageFormat.a4.height, contentHeight);
 
     final document = pw.Document();
     document.addPage(
       pw.Page(
         pageFormat: PdfPageFormat(pageWidth, pageHeight, marginAll: 0),
-        build: (_) => pw.Image(
-          image,
-          width: pageWidth,
-          height: pageHeight,
-          fit: pw.BoxFit.fill,
+        build: (_) => pw.Align(
+          alignment: pw.Alignment.topCenter,
+          child: pw.Image(
+            image,
+            width: pageWidth,
+            height: contentHeight,
+            fit: pw.BoxFit.fill,
+          ),
         ),
       ),
     );
