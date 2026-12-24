@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -16,11 +14,9 @@ import '../../bloc/billing/billing_state.dart';
 import '../../bloc/settings/settings_bloc.dart';
 import '../../bloc/settings/settings_event.dart';
 import '../../bloc/settings/settings_state.dart';
-import '../../widgets/confirm_dialog.dart';
 import '../../widgets/product_picker.dart';
 import 'bill_data.dart';
 import 'bill_document.dart';
-import 'bill_pdf_viewer_screen.dart';
 
 class _ItemRowControllers {
   final TextEditingController particular = TextEditingController();
@@ -29,18 +25,14 @@ class _ItemRowControllers {
 
   String productId = '';
   String? linkedProductName;
-  int? _availableStock;
 
   bool get isLinked =>
       linkedProductName != null && particular.text.trim() == linkedProductName;
-
-  int? get availableStock => isLinked ? _availableStock : null;
 
   void selectProduct(Product product) {
     productId = product.id;
     final displayName = product.displayName;
     linkedProductName = displayName;
-    _availableStock = product.stockQty;
     particular.text = displayName;
     if (qty.text.trim().isEmpty) qty.text = '1';
   }
@@ -162,18 +154,10 @@ class _BillingScreenState extends State<BillingScreen> {
       return 'Please add at least one item with valid particulars, qty, and rate';
     }
 
-    for (final row in _itemRows) {
-      final item = row.toOrderItem();
-      if (item == null) continue;
-      final stock = row.availableStock;
-      if (stock != null && item.quantity > stock) {
-        return 'Insufficient stock for ${item.productName}';
-      }
-    }
     return null;
   }
 
-  Future<void> _validateAndSave() async {
+  void _validateAndSave() {
     FocusScope.of(context).unfocus();
     final error = _validate();
     if (error != null) {
@@ -188,18 +172,6 @@ class _BillingScreenState extends State<BillingScreen> {
         .where((oi) => oi != null)
         .cast<OrderItem>()
         .toList();
-
-    final hasUnlinked = items.any((item) => item.productId.isEmpty);
-    if (hasUnlinked) {
-      final proceed = await showConfirmDialog(
-        context: context,
-        title: 'Unlinked Items',
-        message:
-            'Some items are not linked to inventory. Stock will not be updated for them.',
-        confirmLabel: 'Save Anyway',
-      );
-      if (proceed != true || !mounted) return;
-    }
 
     context.read<BillingBloc>().add(
       SaveBill(
@@ -246,52 +218,17 @@ class _BillingScreenState extends State<BillingScreen> {
     final pdfService = context.read<BillPdfService>();
     final whatsAppShareService = context.read<WhatsAppShareService>();
     final billData = _buildBillData();
-    Uint8List? cachedPdf;
-    var isGenerating = false;
     var isSharing = false;
-
-    Future<Uint8List> ensurePdf() async {
-      if (cachedPdf != null) return cachedPdf!;
-      final bytes = await pdfService.buildBillPdf(context, billData);
-      cachedPdf = bytes;
-      return bytes;
-    }
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final isBusy = isGenerating || isSharing;
-
-          Future<void> viewPdf() async {
-            setDialogState(() => isGenerating = true);
-            try {
-              final bytes = await ensurePdf();
-              if (!ctx.mounted) return;
-              setDialogState(() => isGenerating = false);
-              Navigator.of(ctx).push(
-                MaterialPageRoute(
-                  builder: (_) => BillPdfViewerScreen(pdfBytes: bytes),
-                ),
-              );
-            } catch (e) {
-              if (!ctx.mounted) return;
-              setDialogState(() => isGenerating = false);
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Failed to generate PDF: $e'),
-                  backgroundColor: Colors.red.shade700,
-                ),
-              );
-            }
-          }
-
           Future<void> shareOnWhatsApp() async {
             setDialogState(() => isSharing = true);
             try {
-              final bytes = await ensurePdf();
+              final bytes = await pdfService.buildBillPdf(context, billData);
               if (!mounted) return;
               await whatsAppShareService.shareBillPdf(
                 pdfBytes: bytes,
@@ -345,22 +282,8 @@ class _BillingScreenState extends State<BillingScreen> {
             ),
             actionsAlignment: MainAxisAlignment.spaceEvenly,
             actions: [
-              OutlinedButton.icon(
-                onPressed: isBusy ? null : viewPdf,
-                icon: isGenerating
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.picture_as_pdf, size: 20),
-                label: Text(isGenerating ? 'Generating...' : 'View PDF'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB71C1C),
-                ),
-              ),
               FilledButton.icon(
-                onPressed: isBusy ? null : shareOnWhatsApp,
+                onPressed: isSharing ? null : shareOnWhatsApp,
                 icon: isSharing
                     ? const SizedBox(
                         width: 20,
@@ -378,7 +301,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 ),
               ),
               FilledButton.icon(
-                onPressed: isBusy
+                onPressed: isSharing
                     ? null
                     : () {
                         Navigator.of(ctx).pop();

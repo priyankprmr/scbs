@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/constants/inventory_types.dart';
 import '../../../data/models/product.dart';
-import '../../../services/inventory_service.dart';
+import '../../../data/repositories/product_repository.dart';
 import '../../bloc/inventory/inventory_bloc.dart';
 import '../../bloc/inventory/inventory_event.dart';
 import '../../bloc/inventory/inventory_state.dart';
@@ -13,8 +13,6 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/loading_indicator.dart';
 import '../../widgets/responsive_scaffold.dart';
 import 'product_form_screen.dart';
-import 'stock_action_dialog.dart';
-import 'stock_movement_screen.dart';
 
 class ProductListScreen extends StatefulWidget {
   const ProductListScreen({super.key});
@@ -100,19 +98,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
                             isSelected: _selectedProduct?.id == product.id,
                             onTap: () => _openForm(context, product),
                             onEdit: () => _openForm(context, product),
-                            onStockIn: () => _runStockAction(
-                              product,
-                              StockActionMode.stockIn,
-                            ),
-                            onStockOut: () => _runStockAction(
-                              product,
-                              StockActionMode.stockOut,
-                            ),
-                            onAdjust: () => _runStockAction(
-                              product,
-                              StockActionMode.adjust,
-                            ),
-                            onHistory: () => _openHistory(context, product),
                             onDelete: () => _deleteProduct(product),
                           );
                         },
@@ -135,31 +120,23 @@ class _ProductListScreenState extends State<ProductListScreen> {
         children: [
           _FilterChip(
             label: 'All',
-            selected: state.filterType == null && !state.lowStockOnly,
-            onSelected: () => _applyFilter(context, null, false),
+            selected: state.filterType == null,
+            onSelected: () => _applyFilter(context, null),
           ),
           ...ItemType.values.map(
             (type) => _FilterChip(
               label: type.label,
-              selected: state.filterType == type && !state.lowStockOnly,
-              onSelected: () => _applyFilter(context, type, false),
+              selected: state.filterType == type,
+              onSelected: () => _applyFilter(context, type),
             ),
-          ),
-          _FilterChip(
-            label: 'Low Stock',
-            selected: state.lowStockOnly,
-            onSelected: () =>
-                _applyFilter(context, state.filterType, !state.lowStockOnly),
           ),
         ],
       ),
     );
   }
 
-  void _applyFilter(BuildContext context, ItemType? type, bool lowStockOnly) {
-    context.read<InventoryBloc>().add(
-      SetInventoryFilter(type: type, lowStockOnly: lowStockOnly),
-    );
+  void _applyFilter(BuildContext context, ItemType? type) {
+    context.read<InventoryBloc>().add(SetInventoryFilter(type: type));
   }
 
   Widget _buildDetail(BuildContext context) {
@@ -202,59 +179,6 @@ class _ProductListScreenState extends State<ProductListScreen> {
     }
   }
 
-  Future<void> _runStockAction(Product product, StockActionMode mode) async {
-    final request = await showStockActionDialog(
-      context: context,
-      product: product,
-      mode: mode,
-    );
-    if (request == null || !mounted) return;
-
-    final service = context.read<InventoryService>();
-    try {
-      switch (request.mode) {
-        case StockActionMode.stockIn:
-          await service.stockIn(
-            product.id,
-            request.quantity,
-            unitCost: request.unitCost,
-            note: request.note,
-          );
-          break;
-        case StockActionMode.stockOut:
-          await service.stockOut(
-            product.id,
-            request.quantity,
-            note: request.note,
-          );
-          break;
-        case StockActionMode.adjust:
-          await service.adjustStock(
-            product.id,
-            request.quantity,
-            note: request.note,
-          );
-          break;
-      }
-      if (!mounted) return;
-      context.read<InventoryBloc>().add(const LoadInventory());
-      setState(() => _selectedProduct = null);
-    } catch (e) {
-      if (!mounted) return;
-      final message = e is InventoryException ? e.message : e.toString();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
-      );
-    }
-  }
-
-  void _openHistory(BuildContext context, Product product) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => StockMovementScreen(product: product)),
-    );
-  }
-
   Future<void> _deleteProduct(Product product) async {
     final confirm = await showConfirmDialog(
       context: context,
@@ -264,7 +188,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
     if (confirm != true || !mounted) return;
 
     try {
-      await context.read<InventoryService>().deleteProduct(product.id);
+      await context.read<ProductRepository>().delete(product.id);
       if (!mounted) return;
       context.read<InventoryBloc>().add(const LoadInventory());
       if (_selectedProduct?.id == product.id) {
@@ -272,9 +196,11 @@ class _ProductListScreenState extends State<ProductListScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      final message = e is InventoryException ? e.message : e.toString();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
+        SnackBar(
+          content: Text('Failed to delete product: $e'),
+          backgroundColor: Colors.red.shade700,
+        ),
       );
     }
   }
@@ -309,10 +235,6 @@ class _InventoryTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onEdit;
-  final VoidCallback onStockIn;
-  final VoidCallback onStockOut;
-  final VoidCallback onAdjust;
-  final VoidCallback onHistory;
   final VoidCallback onDelete;
 
   const _InventoryTile({
@@ -320,10 +242,6 @@ class _InventoryTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.onEdit,
-    required this.onStockIn,
-    required this.onStockOut,
-    required this.onAdjust,
-    required this.onHistory,
     required this.onDelete,
   });
 
@@ -349,18 +267,6 @@ class _InventoryTile extends StatelessWidget {
             case 'edit':
               onEdit();
               break;
-            case 'in':
-              onStockIn();
-              break;
-            case 'out':
-              onStockOut();
-              break;
-            case 'adjust':
-              onAdjust();
-              break;
-            case 'history':
-              onHistory();
-              break;
             case 'delete':
               onDelete();
               break;
@@ -368,10 +274,6 @@ class _InventoryTile extends StatelessWidget {
         },
         itemBuilder: (_) => const [
           PopupMenuItem(value: 'edit', child: Text('Edit')),
-          PopupMenuItem(value: 'in', child: Text('Stock In')),
-          PopupMenuItem(value: 'out', child: Text('Stock Out')),
-          PopupMenuItem(value: 'adjust', child: Text('Adjust Stock')),
-          PopupMenuItem(value: 'history', child: Text('Stock History')),
           PopupMenuItem(value: 'delete', child: Text('Delete')),
         ],
       ),

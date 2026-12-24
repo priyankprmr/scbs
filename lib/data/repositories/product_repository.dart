@@ -12,12 +12,6 @@ class ProductRepository {
   List<Product> getByType(String itemType) =>
       _box.values.where((p) => p.itemType == itemType).toList();
 
-  List<Product> getLowStock() => _box.values
-      .where(
-        (p) => p.lowStockThreshold > 0 && p.stockQty <= p.lowStockThreshold,
-      )
-      .toList();
-
   Product? getById(String id) => _box.get(id);
 
   Future<void> insert(Product product) => _box.put(product.id, product);

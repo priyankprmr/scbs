@@ -15,12 +15,11 @@ final class LoadInventory extends InventoryEvent {
 
 final class SetInventoryFilter extends InventoryEvent {
   final ItemType? type;
-  final bool lowStockOnly;
 
-  const SetInventoryFilter({this.type, this.lowStockOnly = false});
+  const SetInventoryFilter({this.type});
 
   @override
-  List<Object?> get props => [type, lowStockOnly];
+  List<Object?> get props => [type];
 }
 
 final class SearchInventory extends InventoryEvent {

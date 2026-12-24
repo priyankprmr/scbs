@@ -1,16 +1,13 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../data/repositories/order_repository.dart';
-import '../../../services/inventory_service.dart';
 import 'order_event.dart';
 import 'order_state.dart';
 
 class OrderBloc extends Bloc<OrderEvent, OrderState> {
   final OrderRepository _repository;
-  final InventoryService _inventoryService;
 
-  OrderBloc(this._repository, this._inventoryService)
-    : super(const OrderInitial()) {
+  OrderBloc(this._repository) : super(const OrderInitial()) {
     on<LoadOrders>(_onLoadOrders);
     on<DeleteOrder>(_onDeleteOrder);
     on<SearchOrders>(_onSearchOrders);
@@ -31,10 +28,6 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     Emitter<OrderState> emit,
   ) async {
     try {
-      final order = _repository.getById(event.id);
-      if (order != null) {
-        await _inventoryService.reverseSale(order);
-      }
       await _repository.delete(event.id);
       add(const LoadOrders());
     } catch (e) {

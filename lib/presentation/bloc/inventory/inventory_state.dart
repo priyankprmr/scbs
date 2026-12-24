@@ -22,25 +22,17 @@ final class InventoryLoaded extends InventoryState {
   final List<Product> products;
   final List<Product> allProducts;
   final ItemType? filterType;
-  final bool lowStockOnly;
   final String query;
 
   const InventoryLoaded({
     required this.products,
     required this.allProducts,
     this.filterType,
-    this.lowStockOnly = false,
     this.query = '',
   });
 
   @override
-  List<Object?> get props => [
-    products,
-    allProducts,
-    filterType,
-    lowStockOnly,
-    query,
-  ];
+  List<Object?> get props => [products, allProducts, filterType, query];
 }
 
 final class InventoryError extends InventoryState {

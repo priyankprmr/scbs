@@ -191,7 +191,7 @@ class _SettingsFormState extends State<_SettingsForm> {
       context: context,
       title: 'Clear Inventory',
       message:
-          'This will permanently delete all inventory products and stock history. This cannot be undone.',
+          'This will permanently delete all inventory products. This cannot be undone.',
       confirmLabel: 'Clear Inventory',
     );
     if (confirm != true || !mounted) return;

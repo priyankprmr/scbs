@@ -30,12 +30,6 @@ class Product extends Equatable {
   @HiveField(7)
   final String model;
 
-  @HiveField(8)
-  final int stockQty;
-
-  @HiveField(9)
-  final int lowStockThreshold;
-
   @HiveField(10)
   final double purchasePrice;
 
@@ -51,8 +45,6 @@ class Product extends Equatable {
     required this.createdAt,
     this.itemType = 'cooler',
     this.model = '',
-    this.stockQty = 0,
-    this.lowStockThreshold = 0,
     this.purchasePrice = 0,
     this.size,
   });
@@ -64,8 +56,6 @@ class Product extends Equatable {
     String description = '',
     String itemType = 'cooler',
     String model = '',
-    int stockQty = 0,
-    int lowStockThreshold = 0,
     double purchasePrice = 0,
     String? size,
   }) {
@@ -78,8 +68,6 @@ class Product extends Equatable {
       createdAt: DateTime.now(),
       itemType: itemType,
       model: model,
-      stockQty: stockQty,
-      lowStockThreshold: lowStockThreshold,
       purchasePrice: purchasePrice,
       size: size,
     );
@@ -92,8 +80,6 @@ class Product extends Equatable {
     String? description,
     String? itemType,
     String? model,
-    int? stockQty,
-    int? lowStockThreshold,
     double? purchasePrice,
     String? size,
     bool clearSize = false,
@@ -107,8 +93,6 @@ class Product extends Equatable {
       createdAt: createdAt,
       itemType: itemType ?? this.itemType,
       model: model ?? this.model,
-      stockQty: stockQty ?? this.stockQty,
-      lowStockThreshold: lowStockThreshold ?? this.lowStockThreshold,
       purchasePrice: purchasePrice ?? this.purchasePrice,
       size: clearSize ? null : (size ?? this.size),
     );
@@ -129,8 +113,6 @@ class Product extends Equatable {
     createdAt,
     itemType,
     model,
-    stockQty,
-    lowStockThreshold,
     purchasePrice,
     size,
   ];

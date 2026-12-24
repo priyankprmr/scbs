@@ -6,7 +6,6 @@ import 'models/customer.dart';
 import 'models/order.dart';
 import 'models/product.dart';
 import 'models/settings.dart';
-import 'models/stock_movement.dart';
 
 class HiveSetup {
   HiveSetup._();
@@ -20,9 +19,6 @@ class HiveSetup {
     final productsBox = await Hive.openBox<Product>(boxProducts);
     final ordersBox = await Hive.openBox<Order>(boxOrders);
     final settingsBox = await Hive.openBox<Settings>(boxSettings);
-    final stockMovementsBox = await Hive.openBox<StockMovement>(
-      boxStockMovements,
-    );
 
     if (settingsBox.isEmpty) {
       await settingsBox.put('singleton', Settings.defaults());
@@ -33,7 +29,6 @@ class HiveSetup {
       products: productsBox,
       orders: ordersBox,
       settings: settingsBox,
-      stockMovements: stockMovementsBox,
     );
   }
 }
@@ -43,13 +38,11 @@ class HiveBoxes {
   final Box<Product> products;
   final Box<Order> orders;
   final Box<Settings> settings;
-  final Box<StockMovement> stockMovements;
 
   const HiveBoxes({
     required this.customers,
     required this.products,
     required this.orders,
     required this.settings,
-    required this.stockMovements,
   });
 }
